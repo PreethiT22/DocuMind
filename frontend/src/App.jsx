@@ -13,7 +13,12 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
-
+  const [activeTab, setActiveTab] = useState('chat')
+  const [compareDoc1, setCompareDoc1] = useState('')
+  const [compareDoc2, setCompareDoc2] = useState('')
+  const [comparison, setComparison] = useState(null)
+  const [comparing, setComparing] = useState(false)
+  
   const loadDocuments = async () => {
     try {
       const response = await axios.get(`${API}/documents`)
@@ -113,7 +118,31 @@ function App() {
       setLoading(false)
     }
   }
+  const compareDocuments = async () => {
+  if (!compareDoc1 || !compareDoc2 || compareDoc1 === compareDoc2) {
+    setError('Please select two different documents.')
+    return
+  }
 
+  setComparing(true)
+  setError('')
+  setComparison(null)
+
+  try {
+    const response = await axios.post(`${API}/documents/compare`, {
+      document_id_1: compareDoc1,
+      document_id_2: compareDoc2,
+    })
+
+    setComparison(response.data)
+  } catch (err) {
+    setError(
+      err.response?.data?.detail || 'Document comparison failed.'
+    )
+  } finally {
+    setComparing(false)
+  }
+}
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -125,14 +154,39 @@ function App() {
           </div>
         </div>
 
-        <div className="sidebar-section">
-          <p className="section-label">YOUR WORKSPACE</p>
-          <div className="workspace-item">
-            <i className="bi bi-grid-1x2-fill" />
-            <span>My documents</span>
-            <span className="count">{documents.length}</span>
-          </div>
-        </div>
+       <div className="sidebar-section">
+  <p className="section-label">YOUR WORKSPACE</p>
+
+  <button
+    className={`workspace-item ${activeTab === 'chat' ? 'active' : ''}`}
+    onClick={() => setActiveTab('chat')}
+  >
+    <i className="bi bi-chat-dots" />
+    <span>Chat</span>
+  </button>
+
+  <button
+    className={`workspace-item ${activeTab === 'compare' ? 'active' : ''}`}
+    onClick={() => setActiveTab('compare')}
+  >
+    <i className="bi bi-files" />
+    <span>Compare documents</span>
+  </button>
+
+  <button
+    className={`workspace-item ${activeTab === 'evaluation' ? 'active' : ''}`}
+    onClick={() => setActiveTab('evaluation')}
+  >
+    <i className="bi bi-graph-up" />
+    <span>RAG evaluation</span>
+  </button>
+
+  <div className="workspace-item">
+    <i className="bi bi-folder2-open" />
+    <span>My documents</span>
+    <span className="count">{documents.length}</span>
+  </div>
+</div>
 
         <div className="documents-heading">
           <p className="section-label">LIBRARY</p>
@@ -206,6 +260,64 @@ function App() {
             <button onClick={() => setError('')} aria-label="Dismiss">×</button>
           </div>
         )}
+        {activeTab === 'compare' && (
+  <section className="compare-area">
+    <div className="compare-header">
+      <h2>Compare Documents</h2>
+      <p>Analyze similarities and differences between two documents.</p>
+    </div>
+
+    <div className="compare-selectors">
+      <div>
+        <label>First document</label>
+        <select
+          value={compareDoc1}
+          onChange={(e) => setCompareDoc1(e.target.value)}
+        >
+          <option value="">Select a document</option>
+          {documents.map((doc) => (
+            <option key={doc.document_id} value={doc.document_id}>
+              {doc.document_name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label>Second document</label>
+        <select
+          value={compareDoc2}
+          onChange={(e) => setCompareDoc2(e.target.value)}
+        >
+          <option value="">Select a document</option>
+          {documents.map((doc) => (
+            <option key={doc.document_id} value={doc.document_id}>
+              {doc.document_name}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+
+    <button
+      className="compare-button"
+      onClick={compareDocuments}
+      disabled={comparing}
+    >
+      {comparing ? 'Comparing...' : 'Compare Documents'}
+    </button>
+
+    {comparison && (
+      <div className="comparison-result">
+        <h3>Comparison Results</h3>
+        <p>{comparison.message}</p>
+        <div className="comparison-text">
+          {comparison.comparison}
+        </div>
+      </div>
+    )}
+  </section>
+)}
 
         <section className="chat-area">
           {messages.length === 0 ? (

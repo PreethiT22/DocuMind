@@ -78,3 +78,66 @@ ANSWER:
         raise RuntimeError("Gemini returned an empty response.")
 
     return answer.strip()
+
+import json
+
+
+def evaluate_faithfulness(question: str, answer: str, sources: list[dict]) -> dict:
+    """Evaluate whether an answer is supported by retrieved passages."""
+
+    context = "\n\n".join(
+        source["excerpt"] for source in sources
+    )
+
+    prompt = f"""
+You are a strict RAG faithfulness evaluator.
+
+Evaluate whether the answer is supported ONLY by the provided context.
+
+Question:
+{question}
+
+Context:
+{context}
+
+Generated Answer:
+{answer}
+
+Return ONLY valid JSON in this exact format:
+{{
+    "faithfulness_score": 0.0,
+    "supported_claims": ["claim supported by context"],
+    "unsupported_claims": ["claim not supported by context"],
+    "explanation": "Brief explanation"
+}}
+
+Scoring:
+- 1.0: All factual claims are supported.
+- 0.5: Some claims are supported and some are unsupported.
+- 0.0: No factual claims are supported.
+
+Do not reward claims merely because they are generally true.
+Judge only against the provided context.
+"""
+
+    response = client.models.generate_content(
+        model=MODEL_NAME,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            temperature=0,
+            max_output_tokens=500,
+            response_mime_type="application/json"
+        )
+    )
+
+    if not response.text:
+        raise RuntimeError("Gemini returned an empty evaluation.")
+
+    result = json.loads(response.text)
+
+    score = float(result["faithfulness_score"])
+
+    if not 0.0 <= score <= 1.0:
+        raise ValueError("Invalid faithfulness score.")
+
+    return result
