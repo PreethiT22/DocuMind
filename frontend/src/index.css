@@ -1,0 +1,17 @@
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', 'Segoe UI', sans-serif;
+  background-color: #f7f8fc;
+  color: #202938;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
